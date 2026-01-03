@@ -7,11 +7,22 @@
     <div class="container max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
 
         <!-- En-tête de la page -->
-        <header class="mb-10">
-            <h1 class="text-4xl md:text-5xl font-extrabold text-gray-900 tracking-tight">
-                Tableau de bord
-            </h1>
-            <p class="mt-2 text-lg text-gray-600">Votre centre de contrôle pour les activités et événements.</p>
+        <header class="mb-10 flex justify-between items-center">
+            <div>
+                <h1 class="text-4xl md:text-5xl font-extrabold text-gray-900 tracking-tight">
+                    Tableau de bord
+                </h1>
+                <p class="mt-2 text-lg text-gray-600">Votre centre de contrôle pour les activités et événements.</p>
+            </div>
+            
+            <!-- Bouton de synchronisation -->
+            <form action="{{ route('synchronisation') }}" method="POST" class="flex items-center gap-2">
+                @csrf
+                <button type="submit" class="inline-flex items-center gap-2 px-6 py-3 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition-colors duration-200 shadow-md" title="Synchroniser les données avec Moodle">
+                    <i class="fas fa-sync-alt"></i>
+                    <span>Synchroniser</span>
+                </button>
+            </form>
         </header>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">

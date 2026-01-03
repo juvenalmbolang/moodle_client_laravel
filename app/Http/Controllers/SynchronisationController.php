@@ -57,6 +57,14 @@ class SynchronisationController extends Controller
 
             // Synchronisation des catégories
             $moodleCategories = $this->moodleCategoryService->getToutesCategories();
+            
+            // Vérifier que $moodleCategories est un tableau avant de l'utiliser
+            if (!is_array($moodleCategories) || (count($moodleCategories) === 1 && isset($moodleCategories[0]['errorcode']))) {
+                // Si les catégories ne peuvent pas être récupérées, loguer un avertissement mais continuer
+                Log::warning('Les catégories ne peuvent pas être récupérées de Moodle');
+                $moodleCategories = [];
+            }
+            
             $moodleCategoryIds = array_column($moodleCategories, 'id');
             foreach ($moodleCategories as $moodleCategory) {
                 // Vérifiez si une catégorie avec le même moodle_id existe déjà
@@ -93,23 +101,25 @@ class SynchronisationController extends Controller
             $moodleCourses = $this->moodleCourseService->getAllCourses();
             $moodleCourseIds = array_column($moodleCourses, 'id');
             foreach (array_slice($moodleCourses, 1) as $moodleCourse) {
-                 // Récupérer l'ID de la catégorie locale correspondant au moodle_id de la catégorie Moodle
-                $categoryId = Category::where('moodle_id', $moodleCourse['categoryid'])->value('id');
+                // Récupérer l'ID de la catégorie locale correspondant au moodle_id de la catégorie Moodle
+                // Si la catégorie n'existe pas, on met category_id à null
+                $categoryId = null;
+                if ($moodleCourse['categoryid'] > 0) {
+                    $categoryId = Category::where('moodle_id', $moodleCourse['categoryid'])->value('id');
+                }
 
-                // Vérifiez que la catégorie existe avant de mettre à jour le cours
-                if (in_array($moodleCourse['categoryid'], $moodleCategoryIds)) {
-                     // Vérifiez si un cours avec le même moodle_id existe déjà
+                // Vérifiez si un cours avec le même moodle_id existe déjà
                 $existingCourse = Course::where('moodle_id', $moodleCourse['id'])->first();
 
                 if ($existingCourse) {
                     // Mettre à jour l'enregistrement existant
                     $existingCourse->update([
-                        'fullname' => $moodleCourse['fullname'],
-                        'shortname' => $moodleCourse['shortname'],
-                        'summary' => $moodleCourse['summary'],
-                        'numsections' => $moodleCourse['numsections'],
-                        'startdate' => $moodleCourse['startdate'] == 0 ? null : $moodleCourse['startdate'],
-                        'enddate' => $moodleCourse['enddate'] == 0 ? null : $moodleCourse['enddate'],
+                        'fullname' => $moodleCourse['fullname'] ?? 'Unknown Course',
+                        'shortname' => $moodleCourse['shortname'] ?? 'unknown',
+                        'summary' => $moodleCourse['summary'] ?? '',
+                        'numsections' => $moodleCourse['numsections'] ?? 0,
+                        'startdate' => ($moodleCourse['startdate'] ?? 0) == 0 ? null : $moodleCourse['startdate'],
+                        'enddate' => ($moodleCourse['enddate'] ?? 0) == 0 ? null : $moodleCourse['enddate'],
                         'teacher_id' => $moodleCourse['teacher_id'] ?? null,
                         'category_id' => $categoryId,
                         'image' => $moodleCourse['image'] ?? null,
@@ -117,16 +127,16 @@ class SynchronisationController extends Controller
                 } else {
                     // Si moodle_id est null mais fullname correspond, mettre à jour
                     $existingCourseByName = Course::where('moodle_id', null)
-                        ->where('fullname', $moodleCourse['fullname'])
+                        ->where('fullname', $moodleCourse['fullname'] ?? 'Unknown Course')
                         ->first();
                     if ($existingCourseByName) {
                         $existingCourseByName->update([
                             'moodle_id' => $moodleCourse['id'],
-                            'shortname' => $moodleCourse['shortname'],
-                            'summary' => $moodleCourse['summary'],
-                            'numsections' => $moodleCourse['numsections'],
-                            'startdate' => $moodleCourse['startdate'] == 0 ? null : $moodleCourse['startdate'],
-                            'enddate' => $moodleCourse['enddate'] == 0 ? null : $moodleCourse['enddate'],
+                            'shortname' => $moodleCourse['shortname'] ?? 'unknown',
+                            'summary' => $moodleCourse['summary'] ?? '',
+                            'numsections' => $moodleCourse['numsections'] ?? 0,
+                            'startdate' => ($moodleCourse['startdate'] ?? 0) == 0 ? null : $moodleCourse['startdate'],
+                            'enddate' => ($moodleCourse['enddate'] ?? 0) == 0 ? null : $moodleCourse['enddate'],
                             'teacher_id' => $moodleCourse['teacher_id'] ?? null,
                             'category_id' => $categoryId,
                             'image' => $moodleCourse['image'] ?? null,
@@ -135,20 +145,17 @@ class SynchronisationController extends Controller
                         // Créer un nouvel enregistrement
                         Course::create([
                             'moodle_id' => $moodleCourse['id'],
-                            'fullname' => $moodleCourse['fullname'],
-                            'shortname' => $moodleCourse['shortname'],
-                            'summary' => $moodleCourse['summary'],
-                            'numsections' => $moodleCourse['numsections'],
-                            'startdate' => $moodleCourse['startdate'] == 0 ? null : $moodleCourse['startdate'],
-                            'enddate' => $moodleCourse['enddate'] == 0 ? null : $moodleCourse['enddate'],
+                            'fullname' => $moodleCourse['fullname'] ?? 'Unknown Course',
+                            'shortname' => $moodleCourse['shortname'] ?? 'unknown',
+                            'summary' => $moodleCourse['summary'] ?? '',
+                            'numsections' => $moodleCourse['numsections'] ?? 0,
+                            'startdate' => ($moodleCourse['startdate'] ?? 0) == 0 ? null : $moodleCourse['startdate'],
+                            'enddate' => ($moodleCourse['enddate'] ?? 0) == 0 ? null : $moodleCourse['enddate'],
                             'teacher_id' => $moodleCourse['teacher_id'] ?? null,
                             'category_id' => $categoryId,
                             'image' => $moodleCourse['image'] ?? null,
                         ]);
                     }
-                }
-                } else {
-                    Log::warning('La catégorie avec le moodle_id ' . $moodleCourse['categoryid'] . ' n\'existe pas.');
                 }
             }
             // Supprimer les cours pour lesquels moodle_id n'est pas null mais qui ne sont pas retrouvés dans Moodle
@@ -195,11 +202,35 @@ class SynchronisationController extends Controller
 
             // Synchronisation des sections depuis Moodle vers le client
             $moodleCourses = $this->moodleCourseService->getAllCourses();
+            
+            // Vérifier que $moodleCourses est un tableau valide
+            if (!is_array($moodleCourses) || empty($moodleCourses)) {
+                Log::warning('getAllCourses a retourné une réponse invalide');
+                return;
+            }
+            
             foreach (array_slice($moodleCourses, 1)  as $moodleCourse) {
                 $sections = $this->moodleSectionService->listerSectionsCours($moodleCourse['id']);
+                
+                // Vérifier que $sections est un tableau avant de l'utiliser
+                if (!is_array($sections) || empty($sections)) {
+                    continue;
+                }
+                
+                // Filtrer les sections pour ne garder que les tableaux
+                $sections = array_filter($sections, 'is_array');
+                if (empty($sections)) {
+                    continue;
+                }
+                
                 $moodleSectionIds = array_column($sections, 'id');
 
                 foreach ($sections as $section) {
+                    // Vérifier que $section est un tableau
+                    if (!is_array($section) || !isset($section['id'])) {
+                        continue;
+                    }
+                    
                     $courseId = Course::where('moodle_id', $moodleCourse['id'])->value('id');
 
                     $existingSection = Section::where('moodle_id', $section['id'])->first();
@@ -318,7 +349,11 @@ class SynchronisationController extends Controller
             return redirect()->back()->with('success', 'Synchronisation terminée !');
         }
         catch (\Exception $e) {
-            Log::error('Erreur de synchronisation : ' . $e->getMessage());
+            Log::error('Erreur de synchronisation : ' . $e->getMessage(), [
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+                'trace' => $e->getTraceAsString()
+            ]);
             return redirect()->back()->with('error', 'Erreur de synchronisation : ' . $e->getMessage());
         }
     }
@@ -536,7 +571,7 @@ case 'section_delete':
     protected function checkServerAvailability() {
         // Vérifier la disponibilité du serveur Moodle
         if (!$this->moodleCourseService->isServerAvailable()) {
-            return redirect()->back()->with('alert', 'Le serveur Moodle n\'est pas disponible.');
+            throw new \Exception('Le serveur Moodle n\'est pas disponible.');
         }
     }
 }

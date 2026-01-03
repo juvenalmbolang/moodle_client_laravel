@@ -88,7 +88,15 @@ class MoodleSectionService
             ]);
 
             $response = Http::get($this->apiUrl, $params);
-            return $response->json();
+            $data = $response->json();
+            
+            // Vérifier que la réponse est bien un tableau
+            if (!is_array($data)) {
+                Log::warning('Réponse API Moodle (listerSectionsCours) non-tableau: ' . gettype($data));
+                return [];
+            }
+            
+            return $data;
         } catch (\Exception $e) {
 
             Log::error('Erreur API Moodle (listerSectionsCours): ' . $e->getMessage(), [

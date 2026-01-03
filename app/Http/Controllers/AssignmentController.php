@@ -10,6 +10,14 @@ use Illuminate\Support\Facades\Auth;
 
 class AssignmentController extends Controller
 {
+    public function index()
+    {
+        $modules = Module::all();
+        $assignments = Module::all(); // Utiliser Module comme Assignment
+        $submissions = \App\Models\Submission::all();
+        return view('assignments.index', compact('modules', 'assignments', 'submissions'));
+    }
+
     public function show(Module $module)
     {
         return view('assignments.show', compact('module'));

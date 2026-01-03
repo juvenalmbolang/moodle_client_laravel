@@ -103,6 +103,11 @@ class MoodleCourseService
 
             $data = $response->json();
 
+            // Vérifier que la réponse est un tableau
+            if (!is_array($data)) {
+                Log::error('Moodle API Error (getAllCourses): Réponse non-tableau - ' . gettype($data));
+                return [];
+            }
 
             // Check if the response contains an error
             if (isset($data['errorcode']) || isset($data['exception'])) {

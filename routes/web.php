@@ -1,5 +1,7 @@
 <?php
 
+use Illuminate\Support\Facades\Http;
+
 use App\Http\Controllers\AboutController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
@@ -149,7 +151,22 @@ Route::post('assignments/{module}/grades', [AssignmentController::class, 'create
 Route::get('/assignments/{module}/submissions', [AssignmentController::class, 'submissions'])
     ->name('assignments.submissions');
 
-
+Route::get('/test-moodle', function() {
+    $token = env('MOODLE_API_TOKEN');
+    $url = env('MOODLE_API_URL');
+    
+    try {
+        $response = Http::get($url, [
+            'wstoken' => $token,
+            'wsfunction' => 'core_webservice_get_site_info',
+            'moodlewsrestformat' => 'json'
+        ]);
+        
+        return $response->json();
+    } catch (\Exception $e) {
+        return ['error' => $e->getMessage()];
+    }
+});
 
 // Include authentication routes
 require __DIR__.'/auth.php';
