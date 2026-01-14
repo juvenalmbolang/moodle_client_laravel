@@ -5,6 +5,9 @@ namespace App\Services;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use App\Models\Module;
+use App\Models\Assignment;
+use App\Models\Course;
+use Carbon\Carbon;
 
 class MoodleAssignmentService
 {
@@ -104,51 +107,284 @@ public function getAssignmentsByCourseId(int $courseId): array
     }
 
     /**
-     * Synchroniser les assignments avec les modules existants
+     * Synchroniser les assignments avec les modules existants et créer les entrées Assignment
      */
-    public function syncAssignmentsWithModules(int $courseId): void
+    public function syncAssignmentsWithModules(int $moodleCourseId): void
     {
         try {
-            $assignments = $this->getAssignmentsByCourseId($courseId);
+            Log::info("Début syncAssignmentsWithModules pour cours Moodle ID: $moodleCourseId");
+            
+            // 1. Récupérer le cours local correspondant
+            $course = Course::where('moodle_id', $moodleCourseId)->first();
+            if (!$course) {
+                Log::warning("Cours local non trouvé pour Moodle ID: $moodleCourseId");
+                return;
+            }
+            
+            // 2. Récupérer les assignments depuis l'API Moodle
+            $assignments = $this->getAssignmentsByCourseId($moodleCourseId);
+            Log::info("Nb assignments trouvés pour cours $moodleCourseId: " . count($assignments));
 
-            foreach ($assignments as $assignment) {
-                // Trouver le module correspondant par le cmid (Course Module ID)
-                $module = Module::where('moodle_id', $assignment['cmid'])->first();
+            if (empty($assignments)) {
+                Log::info("Aucun assignment à synchroniser pour le cours $moodleCourseId");
+                return;
+            }
 
+            // Collecter les IDs Moodle pour suppression des orphelins
+            $syncedMoodleIds = [];
+
+            foreach ($assignments as $assignmentData) {
+                $assignmentId = $assignmentData['id'] ?? null;
+                $cmid = $assignmentData['cmid'] ?? null;
+                $name = $assignmentData['name'] ?? 'Nom inconnu';
+                
+                Log::info("Traitement assignment: $name (ID Moodle: $assignmentId, CMID: $cmid)");
+
+                if (!$assignmentId) {
+                    Log::warning("Assignment sans ID Moodle ignoré: $name");
+                    continue;
+                }
+
+                $syncedMoodleIds[] = $assignmentId;
+
+                // 3. Rechercher le module correspondant
+                $module = $this->findCorrespondingModule($cmid, $name, $moodleCourseId);
+
+                // 4. Préparer les dates
+                $duedate = $this->parseTimestamp($assignmentData['duedate'] ?? null);
+                $allowsubmissionsfromdate = $this->parseTimestamp($assignmentData['allowsubmissionsfromdate'] ?? null);
+                $cutoffdate = $this->parseTimestamp($assignmentData['cutoffdate'] ?? null);
+                $gradingduedate = $this->parseTimestamp($assignmentData['gradingduedate'] ?? null);
+
+                // 5. Nettoyer les contenus
+                $intro = $this->cleanHtmlContent($assignmentData['intro'] ?? '');
+                $activity = $this->cleanHtmlContent($assignmentData['activity'] ?? '');
+
+                // 6. Créer ou mettre à jour l'Assignment dans la base de données locale
+                $assignment = Assignment::updateOrCreate(
+                    ['moodle_id' => $assignmentId],
+                    [
+                        'cmid' => $cmid,
+                        'name' => $name,
+                        'intro' => $intro,
+                        'activity' => $activity,
+                        'duedate' => $duedate,
+                        'allowsubmissionsfromdate' => $allowsubmissionsfromdate,
+                        'cutoffdate' => $cutoffdate,
+                        'gradingduedate' => $gradingduedate,
+                        'maxattempts' => $assignmentData['maxattempts'] ?? 1,
+                        'grade' => $assignmentData['grade'] ?? 100,
+                        'attemptnumber' => 0,
+                        'course_id' => $course->id,
+                        'module_id' => $module?->id,
+                        'published' => true, // Les devoirs Moodle sont considérés comme publiés
+                    ]
+                );
+
+                Log::info("Assignment créé/mis à jour en DB locale", [
+                    'local_id' => $assignment->id,
+                    'moodle_id' => $assignmentId,
+                    'cmid' => $cmid,
+                    'name' => $name,
+                    'course_local_id' => $course->id,
+                    'module_local_id' => $module?->id,
+                ]);
+
+                // 7. Si un module existe, enrichir ses données également
                 if ($module) {
-                    // Nettoyer et préparer les données
-                    $intro = $this->cleanHtmlContent($assignment['intro'] ?? '');
-                    $activity = $this->cleanHtmlContent($assignment['activity'] ?? '');
-
-                    // Mettre à jour le module avec les informations de l'assignment
                     $module->update([
-                        'modplural' => $intro, // Stocker intro dans modplural
-                        'file_path' => $activity,    // Stocker activity dans file_path
+                        'assignment_id' => $assignmentId,
+                        'intro' => $intro,
+                        'activity' => $activity,
+                        'duedate' => $duedate,
+                        'allowsubmissionsfromdate' => $allowsubmissionsfromdate,
+                        'gradingduedate' => $gradingduedate,
+                        'maxattempts' => $assignmentData['maxattempts'] ?? 1,
+                        'grade' => $assignmentData['grade'] ?? 100,
                     ]);
+                    
+                    // Mettre à jour moodle_id du module si nécessaire
+                    if ($cmid && $module->moodle_id !== $cmid) {
+                        $module->update(['moodle_id' => $cmid]);
+                    }
 
-                    Log::info("Module mis à jour avec les données d'assignment", [
+                    Log::info("Module enrichi avec données assignment", [
                         'module_id' => $module->id,
-                        'assignment_id' => $assignment['id'],
-                        'cmid' => $assignment['cmid']
-                    ]);
-
-                    $this->logAction('assignment_sync', [
-                        'module_id' => $module->id,
-                        'assignment_id' => $assignment['id'],
-                        'cmid' => $assignment['cmid'],
-                        'name' => $assignment['name']
-                    ]);
-                } else {
-                    Log::warning("Aucun module trouvé pour l'assignment", [
-                        'assignment_id' => $assignment['id'],
-                        'cmid' => $assignment['cmid'],
-                        'name' => $assignment['name']
+                        'assignment_moodle_id' => $assignmentId,
                     ]);
                 }
+
+                $this->logAction('assignment_sync', [
+                    'assignment_local_id' => $assignment->id,
+                    'assignment_moodle_id' => $assignmentId,
+                    'cmid' => $cmid,
+                    'name' => $name,
+                    'course_id' => $course->id,
+                ]);
             }
+
+            // 8. Supprimer les assignments locaux qui n'existent plus sur Moodle
+            $deletedCount = Assignment::where('course_id', $course->id)
+                ->whereNotNull('moodle_id')
+                ->whereNotIn('moodle_id', $syncedMoodleIds)
+                ->delete();
+            
+            if ($deletedCount > 0) {
+                Log::info("Assignments orphelins supprimés: $deletedCount pour cours {$course->id}");
+            }
+
+            Log::info("Fin syncAssignmentsWithModules pour cours $moodleCourseId - Total synchronisés: " . count($syncedMoodleIds));
+
         } catch (\Exception $e) {
-            Log::error('Erreur lors de la synchronisation des assignments: ' . $e->getMessage());
-            throw $e;
+            Log::error("Erreur lors de la synchronisation des assignments pour cours $moodleCourseId: " . $e->getMessage(), [
+                'trace' => $e->getTraceAsString()
+            ]);
+        }
+    }
+
+    /**
+     * Rechercher le module correspondant à un assignment
+     */
+    private function findCorrespondingModule(?int $cmid, string $name, int $moodleCourseId): ?Module
+    {
+        if (!$cmid) {
+            return null;
+        }
+
+        // Stratégie 1 : Par CMID (Course Module ID)
+        $module = Module::where('moodle_id', $cmid)->first();
+        
+        if ($module) {
+            Log::info("Module trouvé par CMID: $cmid (ID local: {$module->id})");
+            return $module;
+        }
+
+        // Stratégie 2 : Par nom et appartenance au cours
+        $module = Module::where('name', $name)
+            ->whereHas('section', function ($q) use ($moodleCourseId) {
+                $q->whereHas('course', function ($q2) use ($moodleCourseId) {
+                    $q2->where('moodle_id', $moodleCourseId);
+                });
+            })
+            ->first();
+        
+        if ($module) {
+            Log::info("Module trouvé par NOM '$name' pour cours $moodleCourseId (ID local: {$module->id}). Mise à jour du moodle_id.");
+            $module->update(['moodle_id' => $cmid]);
+            return $module;
+        }
+
+        Log::warning("Aucun module trouvé pour CMID: $cmid, Nom: $name, Cours: $moodleCourseId");
+        return null;
+    }
+
+    /**
+     * Parser un timestamp Moodle en objet Carbon
+     */
+    private function parseTimestamp($timestamp): ?Carbon
+    {
+        if (empty($timestamp) || $timestamp <= 0) {
+            return null;
+        }
+        return Carbon::createFromTimestamp($timestamp);
+    }
+
+    /**
+     * Synchroniser les assignments à partir des données de modules (fallback)
+     * Utilisé quand mod_assign_get_assignments échoue (utilisateur non inscrit)
+     * Les données viennent de core_course_get_contents
+     * 
+     * @param array $assignModulesData Tableau de ['module' => Module, 'modData' => array, 'course' => Course]
+     */
+    public function syncAssignmentsFromModuleData(array $assignModulesData): void
+    {
+        Log::info("syncAssignmentsFromModuleData: Traitement de " . count($assignModulesData) . " modules assign");
+
+        foreach ($assignModulesData as $data) {
+            try {
+                $module = $data['module'];
+                $modData = $data['modData'];
+                $course = $data['course'];
+
+                $cmid = $modData['id'] ?? null; // Course Module ID (CMID)
+                $instanceId = $modData['instance'] ?? null; // Assignment ID dans Moodle
+                $name = $modData['name'] ?? 'Devoir sans nom';
+
+                if (!$cmid || !$instanceId) {
+                    Log::warning("Module assign incomplet, ignoré: " . json_encode($modData));
+                    continue;
+                }
+
+                // Extraire les dates depuis customdata si disponible
+                $customData = [];
+                if (!empty($modData['customdata'])) {
+                    $customData = json_decode($modData['customdata'], true) ?? [];
+                }
+
+                $duedate = $this->parseTimestamp($customData['duedate'] ?? null);
+                $allowsubmissionsfromdate = $this->parseTimestamp($customData['allowsubmissionsfromdate'] ?? null);
+
+                // Vérifier si l'assignment existe déjà (créé par syncAssignmentsWithModules)
+                $existingAssignment = Assignment::where('moodle_id', $instanceId)->first();
+                
+                if ($existingAssignment) {
+                    Log::info("Assignment déjà existant (via API): {$name} (Moodle ID: {$instanceId})");
+                    // S'assurer que le module_id est bien lié
+                    if (!$existingAssignment->module_id && $module) {
+                        $existingAssignment->update(['module_id' => $module->id]);
+                    }
+                    continue;
+                }
+
+                // Créer l'assignment avec les données disponibles (limitées mais suffisantes)
+                $assignment = Assignment::updateOrCreate(
+                    ['moodle_id' => $instanceId],
+                    [
+                        'cmid' => $cmid,
+                        'name' => $name,
+                        'intro' => '', // Non disponible via core_course_get_contents
+                        'activity' => '',
+                        'duedate' => $duedate,
+                        'allowsubmissionsfromdate' => $allowsubmissionsfromdate,
+                        'cutoffdate' => null,
+                        'gradingduedate' => null,
+                        'maxattempts' => 1,
+                        'grade' => 100,
+                        'attemptnumber' => 0,
+                        'course_id' => $course->id,
+                        'module_id' => $module->id,
+                        'published' => true,
+                    ]
+                );
+
+                Log::info("Assignment créé via fallback (core_course_get_contents)", [
+                    'local_id' => $assignment->id,
+                    'moodle_id' => $instanceId,
+                    'cmid' => $cmid,
+                    'name' => $name,
+                    'course_id' => $course->id,
+                ]);
+
+                // Mettre à jour le module avec l'assignment_id
+                $module->update([
+                    'assignment_id' => $instanceId,
+                    'duedate' => $duedate,
+                    'allowsubmissionsfromdate' => $allowsubmissionsfromdate,
+                ]);
+
+                $this->logAction('assignment_sync_fallback', [
+                    'assignment_local_id' => $assignment->id,
+                    'assignment_moodle_id' => $instanceId,
+                    'cmid' => $cmid,
+                    'name' => $name,
+                    'source' => 'core_course_get_contents',
+                ]);
+
+            } catch (\Exception $e) {
+                Log::error("Erreur syncAssignmentsFromModuleData pour module: " . ($modData['name'] ?? 'unknown'), [
+                    'error' => $e->getMessage()
+                ]);
+            }
         }
     }
 

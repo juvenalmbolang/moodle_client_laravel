@@ -98,8 +98,22 @@
                                     <tr class="hover:bg-gray-50">
                                         <td class="px-6 py-4 text-sm text-gray-800">{{ $assignment->id }}</td>
                                         <td class="px-6 py-4 text-sm text-gray-800">{{ $assignment->name }}</td>
-                                        <td class="px-6 py-4 text-sm text-gray-800">{{ $assignment->module->name }}</td>
-                                        <td class="px-6 py-4 text-sm text-gray-800">{{ \Carbon\Carbon::parse($assignment->duedate)->format('d/m/Y') }}</td>
+                                        <td class="px-6 py-4 text-sm text-gray-800">
+                                            @if($assignment->module)
+                                                {{ $assignment->module->name }}
+                                            @elseif($assignment->course)
+                                                <span class="text-gray-500 italic">{{ $assignment->course->shortname }}</span>
+                                            @else
+                                                <span class="text-gray-400">—</span>
+                                            @endif
+                                        </td>
+                                        <td class="px-6 py-4 text-sm text-gray-800">
+                                            @if($assignment->duedate)
+                                                {{ \Carbon\Carbon::parse($assignment->duedate)->format('d/m/Y') }}
+                                            @else
+                                                <span class="text-gray-400">Non définie</span>
+                                            @endif
+                                        </td>
                                         <td class="px-6 py-4 text-sm text-gray-800">
                                             <a href="{{ route('assignments.show', $assignment->id) }}" 
                                                class="text-blue-500 hover:text-blue-700 font-medium">

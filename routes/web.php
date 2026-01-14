@@ -67,6 +67,7 @@ Route::middleware('auth')->group(function () {
     // Modules
     Route::get('/modules/download/{module}', [ModuleController::class, 'download'])->name('modules.download');
     Route::post('/synchronisation', [SynchronisationController::class, 'synchronize'])->name('synchronisation');
+    Route::get('/synchronisation/progress/{jobId}', [SynchronisationController::class, 'progress'])->name('synchronisation.progress');
     //Route::get('/modules/create', [ModuleController::class, 'create'])->name('modules.create');
     //Route::post('/modules', [ModuleController::class, 'store'])->name('modules.store');
 

@@ -326,9 +326,10 @@ document.addEventListener('DOMContentLoaded', function () {
     // == Initialisation                ==
     // ===================================
     fetchEvents();
-    @if(session('success'))
-        showNotification("{{ session('success') }}");
-    @endif
+    const sessionSuccess = @json(session('success'));
+    if (sessionSuccess) {
+        showNotification(sessionSuccess);
+    }
 });
 </script>
 @endsection

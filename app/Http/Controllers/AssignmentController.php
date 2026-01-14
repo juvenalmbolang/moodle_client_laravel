@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Module;
+use App\Models\Assignment;
 use App\Models\AssignmentFile;
 use App\Models\Grade;
 use Illuminate\Http\Request;
@@ -12,9 +13,14 @@ class AssignmentController extends Controller
 {
     public function index()
     {
-        $modules = Module::all();
-        $assignments = Module::all(); // Utiliser Module comme Assignment
+        // Récupérer les modules de type 'assign' pour la compatibilité
+        $modules = Module::where('modname', 'assign')->get();
+        
+        // Récupérer les vrais assignments avec leurs relations
+        $assignments = Assignment::with(['module', 'course'])->get();
+        
         $submissions = \App\Models\Submission::all();
+        
         return view('assignments.index', compact('modules', 'assignments', 'submissions'));
     }
 

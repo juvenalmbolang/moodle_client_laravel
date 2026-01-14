@@ -17,6 +17,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Carbon\Carbon;
+use App\Jobs\SynchronizeMoodleData;
+use Illuminate\Support\Facades\Cache;
 
 class SynchronisationController extends Controller
 {
@@ -47,6 +49,32 @@ class SynchronisationController extends Controller
     }
 
     public function synchronize(Request $request)
+    {
+        $jobId = uniqid('sync_', true);
+        SynchronizeMoodleData::dispatch($jobId);
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'message' => 'Synchronisation lancée',
+                'job_id' => $jobId
+            ]);
+        }
+
+        return back()->with('success', 'Synchronisation lancée en arrière-plan.');
+    }
+
+    public function progress($jobId)
+    {
+        $status = Cache::get("sync_progress_{$jobId}");
+
+        if (!$status) {
+             return response()->json(['progress' => 0, 'status' => 'waiting']);
+        }
+
+        return response()->json($status);
+    }
+
+    protected function deprecated_synchronize(Request $request)
     {
         try {
             // Vérifier la disponibilité du serveur Moodle
