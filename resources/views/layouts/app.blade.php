@@ -28,8 +28,40 @@
     <style>
         [x-cloak] { display: none !important; }
     </style>
+
+    {{-- Script de gestion du Dark Mode (Placé ici pour éviter le FOUC) --}}
+    <script>
+        (function() {
+            // Lecture de la préférence (localStorage > Système)
+            const savedTheme = localStorage.getItem('theme');
+            const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            
+            // Fonction pour appliquer le thème
+            function applyTheme(isDark) {
+                if (isDark) {
+                    document.documentElement.classList.add('dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                }
+            }
+
+            // Détermination de l'état initial
+            if (savedTheme === 'dark' || (!savedTheme && systemTheme)) {
+                applyTheme(true);
+            } else {
+                applyTheme(false);
+            }
+
+            // Écouter les changements système si aucune préférence manuelle n'est définie
+            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+                if (!localStorage.getItem('theme')) {
+                    applyTheme(e.matches);
+                }
+            });
+        })();
+    </script>
 </head>
-<body class="font-sans antialiased bg-gradient-to-br from-gray-50 to-gray-100 text-gray-800">
+<body class="font-sans antialiased bg-gradient-to-br from-gray-50 to-gray-100 text-gray-800 dark:from-dark-bg dark:to-slate-950 dark:text-dark-text transition-colors duration-300">
 
     {{-- =================================================== --}}
     {{-- == SYSTÈME DE NOTIFICATION MODERNE AVEC ALPINE.JS == --}}

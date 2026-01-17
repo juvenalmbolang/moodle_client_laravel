@@ -3,16 +3,16 @@
 @section('title', 'Tableau de bord')
 
 @section('content')
-<div class="bg-gray-50 min-h-screen">
+<div class="bg-gray-50 dark:bg-gray-900 min-h-screen">
     <div class="container max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
 
         <!-- En-tête de la page -->
         <header class="mb-10 flex justify-between items-center">
             <div>
-                <h1 class="text-4xl md:text-5xl font-extrabold text-gray-900 tracking-tight">
+                <h1 class="text-4xl md:text-5xl font-extrabold text-gray-900 dark:text-gray-100 tracking-tight">
                     Tableau de bord
                 </h1>
-                <p class="mt-2 text-lg text-gray-600">Votre centre de contrôle pour les activités et événements.</p>
+                <p class="mt-2 text-lg text-gray-600 dark:text-gray-400">Votre centre de contrôle pour les activités et événements.</p>
             </div>
             
             <!-- Bouton de synchronisation -->
@@ -29,14 +29,14 @@
 
             <!-- Colonne de gauche : Chronologie -->
             <div class="lg:col-span-1 space-y-8">
-                <div class="bg-white p-6 rounded-2xl shadow-lg border border-gray-200">
-                    <h2 class="text-2xl font-bold text-gray-800 mb-6">Chronologie des activités</h2>
+                <div class="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-lg border border-gray-200 dark:border-gray-700">
+                    <h2 class="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-6">Chronologie des activités</h2>
 
                     <!-- Filtres -->
                     <div class="space-y-4 mb-8">
                         <div>
-                            <label for="timeline-filter" class="text-sm font-medium text-gray-500">Échéance</label>
-                            <select id="timeline-filter" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                            <label for="timeline-filter" class="text-sm font-medium text-gray-500 dark:text-gray-400">Échéance</label>
+                            <select id="timeline-filter" class="mt-1 block w-full rounded-lg border-gray-300 dark:border-gray-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:bg-gray-700 dark:text-gray-200">
                                 <optgroup label="Général">
                                     <option value="all">Toutes</option>
                                     <option value="overdue">En retard</option>
@@ -48,8 +48,8 @@
                             </select>
                         </div>
                         <div>
-                            <label for="timeline-sort" class="text-sm font-medium text-gray-500">Trier par</label>
-                            <select id="timeline-sort" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                            <label for="timeline-sort" class="text-sm font-medium text-gray-500 dark:text-gray-400">Trier par</label>
+                            <select id="timeline-sort" class="mt-1 block w-full rounded-lg border-gray-300 dark:border-gray-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:bg-gray-700 dark:text-gray-200">
                                 <option value="dates">Dates</option>
                                 <option value="courses">Cours</option>
                             </select>
@@ -57,8 +57,8 @@
                     </div>
 
                     <!-- État vide -->
-                    <div class="flex flex-col gap-4 justify-center items-center border-t border-gray-200 mt-8 py-12 text-gray-400 text-center">
-                        <i class="far fa-calendar-check text-6xl text-gray-300"></i>
+                    <div class="flex flex-col gap-4 justify-center items-center border-t border-gray-200 dark:border-gray-700 mt-8 py-12 text-gray-400 dark:text-gray-500 text-center">
+                        <i class="far fa-calendar-check text-6xl text-gray-300 dark:text-gray-600"></i>
                         <span class="text-lg font-medium">Aucune activité à venir</span>
                         <p class="text-sm">Les devoirs et dates limites apparaîtront ici.</p>
                     </div>
@@ -66,11 +66,11 @@
             </div>
 
             <!-- Colonne de droite : Calendrier -->
-            <div class="lg:col-span-2 bg-white p-6 rounded-2xl shadow-lg border border-gray-200">
+            <div class="lg:col-span-2 bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-lg border border-gray-200 dark:border-gray-700">
                 <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
-                    <h2 class="text-2xl font-bold text-gray-800">Calendrier</h2>
+                    <h2 class="text-2xl font-bold text-gray-800 dark:text-gray-100">Calendrier</h2>
                     <div class="flex items-center gap-4">
-                        <select id="course-category" class="rounded-lg border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500">
+                        <select id="course-category" class="rounded-lg border-gray-300 dark:border-gray-600 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500 dark:bg-gray-700 dark:text-gray-200">
                             <option value="all">Tous les cours</option>
                             @foreach ($courses as $course)
                                 <option value="{{ $course->id }}">{{ $course->fullname }}</option>
@@ -85,12 +85,12 @@
 
                 <!-- Calendrier -->
                 <div class="select-none">
-                    <div class="flex items-center justify-between px-4 py-3 bg-gray-100 rounded-t-lg">
-                        <button id="prevMonth" class="p-2 rounded-full hover:bg-gray-200 transition-colors"><i class="fas fa-chevron-left text-gray-600"></i></button>
-                        <h2 id="currentMonth" class="text-lg font-bold text-gray-800"></h2>
-                        <button id="nextMonth" class="p-2 rounded-full hover:bg-gray-200 transition-colors"><i class="fas fa-chevron-right text-gray-600"></i></button>
+                    <div class="flex items-center justify-between px-4 py-3 bg-gray-100 dark:bg-gray-700 rounded-t-lg">
+                        <button id="prevMonth" class="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"><i class="fas fa-chevron-left text-gray-600 dark:text-gray-300"></i></button>
+                        <h2 id="currentMonth" class="text-lg font-bold text-gray-800 dark:text-gray-200"></h2>
+                        <button id="nextMonth" class="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"><i class="fas fa-chevron-right text-gray-600 dark:text-gray-300"></i></button>
                     </div>
-                    <div class="grid grid-cols-7 text-center text-sm font-medium text-gray-500 border-l border-r border-gray-200">
+                    <div class="grid grid-cols-7 text-center text-sm font-medium text-gray-500 dark:text-gray-400 border-l border-r border-gray-200 dark:border-gray-700">
                         <div class="py-2">Lun</div><div class="py-2">Mar</div><div class="py-2">Mer</div><div class="py-2">Jeu</div><div class="py-2">Ven</div><div class="py-2">Sam</div><div class="py-2">Dim</div>
                     </div>
                     <div class="grid grid-cols-7 h-[500px] text-sm" id="calendar">
@@ -103,24 +103,24 @@
 
     <!-- Modal pour créer un événement -->
     <div id="eventModal" class="fixed inset-0 bg-black bg-opacity-60 backdrop-blur-sm flex items-center justify-center hidden z-50 p-4">
-        <div id="modalContent" class="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-md transform transition-all opacity-0 -translate-y-4">
+        <div id="modalContent" class="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-2xl w-full max-w-md transform transition-all opacity-0 -translate-y-4 border dark:border-gray-700">
             <div class="flex justify-between items-center mb-6">
-                <h2 class="text-xl font-bold text-gray-900">Créer un nouvel événement</h2>
-                <button id="closeModalBtn" class="text-gray-400 hover:text-gray-700 transition-colors"><i class="fas fa-times fa-lg"></i></button>
+                <h2 class="text-xl font-bold text-gray-900 dark:text-gray-100">Créer un nouvel événement</h2>
+                <button id="closeModalBtn" class="text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 transition-colors"><i class="fas fa-times fa-lg"></i></button>
             </div>
             <form id="eventForm" class="space-y-4">
                 @csrf
                 <div>
-                    <label for="title" class="block text-sm font-medium text-gray-700">Titre</label>
-                    <input type="text" id="title" name="title" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
+                    <label for="title" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Titre</label>
+                    <input type="text" id="title" name="title" required class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:text-gray-200">
                 </div>
                 <div>
-                    <label for="date" class="block text-sm font-medium text-gray-700">Date & Heure</label>
-                    <input type="datetime-local" id="date" name="date" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
+                    <label for="date" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Date & Heure</label>
+                    <input type="datetime-local" id="date" name="date" required class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:text-gray-200">
                 </div>
                 <div>
-                    <label for="type" class="block text-sm font-medium text-gray-700">Type</label>
-                    <select id="type" name="type" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
+                    <label for="type" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Type</label>
+                    <select id="type" name="type" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:text-gray-200">
                         <option value="utilisateur" selected>Utilisateur</option>
                         <option value="cours">Cours</option>
                         <option value="categorie">Catégorie</option>
@@ -128,14 +128,14 @@
                     </select>
                 </div>
                 <div id="courseField" style="display: none;">
-                    <label for="course_id" class="block text-sm font-medium text-gray-700">Cours</label>
-                    <select id="course_id" name="course_id" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
+                    <label for="course_id" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Cours</label>
+                    <select id="course_id" name="course_id" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:text-gray-200">
                         @foreach ($courses as $course) <option value="{{ $course->id }}">{{ $course->fullname }}</option> @endforeach
                     </select>
                 </div>
                 <div id="categoryField" style="display: none;">
-                    <label for="category_id" class="block text-sm font-medium text-gray-700">Catégorie</label>
-                    <select id="category_id" name="category_id" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
+                    <label for="category_id" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Catégorie</label>
+                    <select id="category_id" name="category_id" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:text-gray-200">
                         @foreach ($categories as $category) <option value="{{ $category->id }}">{{ $category->name }}</option> @endforeach
                     </select>
                 </div>
@@ -234,7 +234,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         // Jours vides au début
         for (let i = 0; i < adjustedFirstDay; i++) {
-            calendarEl.innerHTML += `<div class="border-t border-l border-gray-200"></div>`;
+            calendarEl.innerHTML += `<div class="border-t border-l border-gray-200 dark:border-gray-700"></div>`;
         }
 
         // Jours du mois
@@ -247,10 +247,10 @@ document.addEventListener('DOMContentLoaded', function () {
             });
 
             let dayHtml = `
-                <div class="border-t border-l border-gray-200 p-2 h-full flex flex-col ${isToday ? 'bg-indigo-50' : ''}">
-                    <div class="font-semibold ${isToday ? 'text-indigo-600' : 'text-gray-700'}">${day}</div>
+                <div class="border-t border-l border-gray-200 dark:border-gray-700 p-2 h-full flex flex-col ${isToday ? 'bg-indigo-50 dark:bg-indigo-900/20' : ''}">
+                    <div class="font-semibold ${isToday ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-700 dark:text-gray-300'}">${day}</div>
                     <ul class="mt-1 space-y-1 overflow-y-auto text-xs flex-grow">
-                        ${dayEvents.map(e => `<li class="bg-indigo-100 text-indigo-800 p-1 rounded truncate">${e.title ?? e.name}</li>`).join('')}
+                        ${dayEvents.map(e => `<li class="bg-indigo-100 dark:bg-indigo-900/50 text-indigo-800 dark:text-indigo-200 p-1 rounded truncate">${e.title ?? e.name}</li>`).join('')}
                     </ul>
                 </div>
             `;
@@ -326,10 +326,9 @@ document.addEventListener('DOMContentLoaded', function () {
     // == Initialisation                ==
     // ===================================
     fetchEvents();
-    const sessionSuccess = @json(session('success'));
-    if (sessionSuccess) {
-        showNotification(sessionSuccess);
-    }
+    @if(session('success'))
+        showNotification("{{ session('success') }}");
+    @endif
 });
 </script>
 @endsection

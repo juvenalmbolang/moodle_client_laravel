@@ -1,4 +1,4 @@
-<nav x-data="navigationData()" class="bg-white/90 backdrop-blur-sm shadow-md sticky top-0 z-50 border-b border-gray-200/80">
+<nav x-data="navigationData()" class="bg-white/90 backdrop-blur-sm dark:bg-gray-800/90 shadow-md sticky top-0 z-50 border-b border-gray-200/80 dark:border-gray-700/80">
     <!-- Primary Navigation Menu -->
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex items-center justify-between h-20">
@@ -8,8 +8,8 @@
                 <!-- Logo -->
                 <div class="shrink-0">
                     <a href="{{ route('home') }}" class="flex items-center gap-3">
-                        <x-application-logo class="block h-10 w-auto text-indigo-600" />
-                        <span class="font-bold text-xl text-gray-800 hidden lg:block">LearnPlatform</span>
+                        <x-application-logo class="block h-10 w-auto text-indigo-600 dark:text-indigo-400" />
+                        <span class="font-bold text-xl text-gray-800 dark:text-gray-200 hidden lg:block">LearnPlatform</span>
                     </a>
                 </div>
 
@@ -45,7 +45,7 @@
                     <button
                         type="submit"
                         :disabled="isSyncing"
-                        class="relative p-2 rounded-full text-gray-500 hover:bg-gray-100 hover:text-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all duration-300"
+                        class="relative p-2 rounded-full text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700 hover:text-indigo-600 dark:hover:text-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all duration-300"
                         aria-label="Actualiser les données"
                         title="synchroniser les données avec moodle">
                         <i class="fas fa-sync-alt h-5 w-5" :class="{'animate-spin': isSyncing}"></i>
@@ -65,16 +65,16 @@
                 <!-- Settings Dropdown -->
                 <x-dropdown align="right" width="48">
                     <x-slot name="trigger">
-                        <button class="flex items-center gap-3 text-sm font-medium text-gray-600 hover:text-indigo-600 focus:outline-none transition-all duration-300">
+                        <button class="flex items-center gap-3 text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-indigo-600 dark:hover:text-indigo-400 focus:outline-none transition-all duration-300">
                             <span class="hidden md:inline">{{ Auth::user()->name ?? 'Invité' }}</span>
-                            <div class="h-10 w-10 rounded-full bg-indigo-100 flex items-center justify-center overflow-hidden">
+                            <div class="h-10 w-10 rounded-full bg-indigo-100 dark:bg-indigo-900/50 flex items-center justify-center overflow-hidden">
                                 @if(Auth::user() && Auth::user()->avatar)
                                 <img src="{{ Auth::user()->avatar }}" alt="Avatar" class="h-full w-full object-cover">
                                 @else
-                                <span class="font-bold text-indigo-600">{{ Auth::user() ? strtoupper(substr(Auth::user()->name, 0, 2)) : 'G' }}</span>
+                                <span class="font-bold text-indigo-600 dark:text-indigo-400">{{ Auth::user() ? strtoupper(substr(Auth::user()->name, 0, 2)) : 'G' }}</span>
                                 @endif
                             </div>
-                            <svg class="h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                            <svg class="h-5 w-5 text-gray-400 dark:text-gray-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
                                 <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
                             </svg>
                         </button>
@@ -82,9 +82,9 @@
 
                     <x-slot name="content">
                         @auth
-                        <div class="px-4 py-2 border-b border-gray-100">
-                            <p class="text-sm font-semibold text-gray-800">{{ Auth::user()->name }}</p>
-                            <p class="text-xs text-gray-500 truncate">{{ Auth::user()->email }}</p>
+                        <div class="px-4 py-2 border-b border-gray-100 dark:border-gray-700">
+                            <p class="text-sm font-semibold text-gray-800 dark:text-gray-200">{{ Auth::user()->name }}</p>
+                            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ Auth::user()->email }}</p>
                         </div>
                         <x-dropdown-link :href="route('profile.edit')" class="flex items-center gap-3">
                             <i class="fa-solid fa-user-circle w-5 h-5 text-gray-400"></i>
@@ -110,11 +110,14 @@
                         @endauth
                     </x-slot>
                 </x-dropdown>
+
+                <!-- Dark Mode Dropdown -->
+                <x-dark-mode-toggle />
             </div>
 
             <!-- Hamburger -->
             <div class="-me-2 flex items-center sm:hidden">
-                <button @click="open = ! open" class="inline-flex items-center justify-center p-2 rounded-md text-gray-500 hover:bg-gray-100 focus:outline-none focus:bg-gray-100 transition duration-150 ease-in-out">
+                <button @click="open = ! open" class="inline-flex items-center justify-center p-2 rounded-md text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-900 focus:outline-none focus:bg-gray-100 dark:focus:bg-gray-900 transition duration-150 ease-in-out">
                     <svg class="h-6 w-6" stroke="currentColor" fill="none" viewBox="0 0 24 24">
                         <path :class="{'hidden': open, 'inline-flex': ! open }" class="inline-flex" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
                         <path :class="{'hidden': ! open, 'inline-flex': open }" class="hidden" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -125,7 +128,7 @@
     </div>
 
     <!-- Responsive Navigation Menu -->
-    <div :class="{'block': open, 'hidden': ! open}" class="hidden sm:hidden border-t border-gray-200" x-show="open"
+    <div :class="{'block': open, 'hidden': ! open}" class="hidden sm:hidden border-t border-gray-200 dark:border-gray-700" x-show="open"
         x-transition:enter="transition ease-out duration-200"
         x-transition:enter-start="transform opacity-0 scale-95"
         x-transition:enter-end="transform opacity-100 scale-100"
@@ -143,19 +146,19 @@
         </div>
 
         <!-- Responsive Settings Options -->
-        <div class="pt-4 pb-1 border-t border-gray-200">
+        <div class="pt-4 pb-1 border-t border-gray-200 dark:border-gray-700">
             @auth
             <div class="flex items-center px-4 mb-3">
-                <div class="shrink-0 h-10 w-10 rounded-full bg-indigo-100 flex items-center justify-center overflow-hidden">
+                <div class="shrink-0 h-10 w-10 rounded-full bg-indigo-100 dark:bg-indigo-900/50 flex items-center justify-center overflow-hidden">
                     @if(Auth::user()->avatar)
                     <img src="{{ Auth::user()->avatar }}" alt="Avatar" class="h-full w-full object-cover">
                     @else
-                    <span class="font-bold text-indigo-600">{{ strtoupper(substr(Auth::user()->name, 0, 2)) }}</span>
+                    <span class="font-bold text-indigo-600 dark:text-indigo-400">{{ strtoupper(substr(Auth::user()->name, 0, 2)) }}</span>
                     @endif
                 </div>
                 <div class="ms-3">
-                    <div class="font-bold text-base text-gray-800">{{ Auth::user()->name }}</div>
-                    <div class="font-medium text-sm text-gray-500">{{ Auth::user()->email }}</div>
+                    <div class="font-bold text-base text-gray-800 dark:text-gray-200">{{ Auth::user()->name }}</div>
+                    <div class="font-medium text-sm text-gray-500 dark:text-gray-400">{{ Auth::user()->email }}</div>
                 </div>
             </div>
             <div class="space-y-1">
