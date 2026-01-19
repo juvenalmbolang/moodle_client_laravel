@@ -12,12 +12,8 @@ use Illuminate\Support\Facades\Log;
 use App\Services\MoodleCourseService;
 use App\Services\MoodleCategoryService;
 use App\Services\MoodleUserService;
-use App\Services\MoodleSectionService;
-use App\Services\MoodleAssignmentService;
 use App\Models\Category;
 use App\Models\Course;
-use App\Models\Section;
-use App\Models\Module;
 use App\Models\User;
 use Carbon\Carbon;
 
@@ -41,15 +37,13 @@ class SynchronizeMoodleData implements ShouldQueue
     public function handle(
         MoodleCourseService $moodleCourseService,
         MoodleCategoryService $moodleCategoryService,
-        MoodleUserService $moodleUserService,
-        MoodleSectionService $moodleSectionService,
-        MoodleAssignmentService $moodleAssignmentService
+        MoodleUserService $moodleUserService
     ): void
     {
         $this->updateProgress(0, 'Démarrage de la synchronisation...');
 
         try {
-            // 1. Vérifications
+            // 1. Vérifier la disponibilité
             if (!$moodleCourseService->isServerAvailable()) {
                 throw new \Exception('Le serveur Moodle n\'est pas disponible.');
             }
@@ -59,21 +53,17 @@ class SynchronizeMoodleData implements ShouldQueue
             $this->syncCategories($moodleCategoryService);
 
             // 3. Cours
-            $this->updateProgress(30, 'Synchronisation des cours...');
+            $this->updateProgress(40, 'Synchronisation des cours...');
             $this->syncCourses($moodleCourseService);
 
             // 4. Utilisateurs
-            $this->updateProgress(50, 'Synchronisation des utilisateurs...');
+            $this->updateProgress(70, 'Synchronisation des utilisateurs...');
             $this->syncUsers($moodleUserService);
 
-            // 5. Sections, Modules et Assignments (Nouveau !)
-            $this->updateProgress(70, 'Synchronisation du contenu des cours...');
-            $this->syncContent($moodleSectionService, $moodleAssignmentService);
-
-            $this->updateProgress(100, 'Synchronisation terminée avec succès !');
+            $this->updateProgress(100, 'Synchronisation terminée !');
 
         } catch (\Exception $e) {
-            Log::error("Erreur Sync (Job {$this->jobId}): " . $e->getMessage());
+            Log::error("Erreur de synchronisation (Job {$this->jobId}): " . $e->getMessage());
             $this->updateProgress(-1, 'Erreur: ' . $e->getMessage());
             $this->fail($e);
         }
@@ -85,190 +75,128 @@ class SynchronizeMoodleData implements ShouldQueue
             'progress' => $percentage,
             'message' => $message,
             'status' => $percentage === 100 ? 'completed' : ($percentage === -1 ? 'failed' : 'running')
-        ], 600);
+        ], 600); // 10 minutes TTL
     }
 
     protected function syncCategories($service)
     {
-        $categories = $service->getToutesCategories();
-        if (!is_array($categories) || (isset($categories[0]['errorcode']))) return;
-
-        $ids = array_column($categories, 'id');
-        foreach ($categories as $cat) {
-            Category::updateOrCreate(
-                ['moodle_id' => $cat['id']],
-                ['name' => $cat['name']]
-            );
+        $moodleCategories = $service->getToutesCategories();
+        
+        if (!is_array($moodleCategories) || (count($moodleCategories) === 1 && isset($moodleCategories[0]['errorcode']))) {
+            Log::warning('Les catégories ne peuvent pas être récupérées de Moodle');
+            return;
         }
-        Category::whereNotNull('moodle_id')->whereNotIn('moodle_id', $ids)->delete();
+
+        $moodleCategoryIds = array_column($moodleCategories, 'id');
+        
+        foreach ($moodleCategories as $moodleCategory) {
+            $existingCategory = Category::where('moodle_id', $moodleCategory['id'])->first();
+
+            if ($existingCategory) {
+                $existingCategory->update(['name' => $moodleCategory['name']]);
+            } else {
+                $existingCategoryByName = Category::where('moodle_id', null)
+                    ->where('name', $moodleCategory['name'])
+                    ->first();
+
+                if ($existingCategoryByName) {
+                    $existingCategoryByName->update(['moodle_id' => $moodleCategory['id']]);
+                } else {
+                    Category::create([
+                        'moodle_id' => $moodleCategory['id'],
+                        'name' => $moodleCategory['name'],
+                    ]);
+                }
+            }
+        }
+        
+        // Nettoyage des orphelins
+        Category::whereNotNull('moodle_id')->whereNotIn('moodle_id', $moodleCategoryIds)->delete();
     }
 
     protected function syncCourses($service)
     {
-        $courses = $service->getAllCourses();
-        if (!is_array($courses)) return;
+        $moodleCourses = $service->getAllCourses();
+        if (empty($moodleCourses)) return;
 
-        // On ignore le premier élément souvent vide ou générique dans Moodle (site home)
-        $coursesToSync = array_slice($courses, 1); 
-        $ids = array_column($coursesToSync, 'id');
-
-        foreach ($coursesToSync as $data) {
-            $catId = null;
-            if (isset($data['categoryid'])) {
-                $catId = Category::where('moodle_id', $data['categoryid'])->value('id');
+        $moodleCourseIds = array_column($moodleCourses, 'id');
+        
+        // Skip first element if it is site root (usually id 1)
+        foreach (array_slice($moodleCourses, 1) as $moodleCourse) {
+            $categoryId = null;
+            if (isset($moodleCourse['categoryid']) && $moodleCourse['categoryid'] > 0) {
+                $categoryId = Category::where('moodle_id', $moodleCourse['categoryid'])->value('id');
             }
 
-            Course::updateOrCreate(
-                ['moodle_id' => $data['id']],
-                [
-                    'fullname' => $data['fullname'] ?? 'Inconnu',
-                    'shortname' => $data['shortname'] ?? 'Inc',
-                    'summary' => $data['summary'] ?? '',
-                    'numsections' => $data['numsections'] ?? 0,
-                    'startdate' => (!empty($data['startdate']) && $data['startdate'] > 0) ? Carbon::createFromTimestamp($data['startdate']) : null,
-                    'enddate' => (!empty($data['enddate']) && $data['enddate'] > 0) ? Carbon::createFromTimestamp($data['enddate']) : null,
-                    'category_id' => $catId,
-                    'image' => $data['courseimage'] ?? null // Correction: champ souvent nommé 'courseimage'
-                ]
-            );
+            $existingCourse = Course::where('moodle_id', $moodleCourse['id'])->first();
+            
+            $courseData = [
+                'fullname' => $moodleCourse['fullname'] ?? 'Unknown Course',
+                'shortname' => $moodleCourse['shortname'] ?? 'unknown',
+                'summary' => $moodleCourse['summary'] ?? '',
+                'numsections' => $moodleCourse['numsections'] ?? 0,
+                'startdate' => ($moodleCourse['startdate'] ?? 0) == 0 ? null : Carbon::createFromTimestamp($moodleCourse['startdate']),
+                'enddate' => ($moodleCourse['enddate'] ?? 0) == 0 ? null : Carbon::createFromTimestamp($moodleCourse['enddate']),
+                'teacher_id' => $moodleCourse['teacher_id'] ?? null,
+                'category_id' => $categoryId,
+                'image' => $moodleCourse['image'] ?? null,
+            ];
+
+            if ($existingCourse) {
+                $existingCourse->update($courseData);
+            } else {
+                // Try find by name
+                $existingCourseByName = Course::where('moodle_id', null)
+                    ->where('fullname', $moodleCourse['fullname'] ?? 'Unknown Course')
+                    ->first();
+                
+                if ($existingCourseByName) {
+                    $existingCourseByName->update(array_merge($courseData, ['moodle_id' => $moodleCourse['id']]));
+                } else {
+                    Course::create(array_merge($courseData, ['moodle_id' => $moodleCourse['id']]));
+                }
+            }
         }
-        Course::whereNotNull('moodle_id')->whereNotIn('moodle_id', $ids)->delete();
+        
+        Course::whereNotNull('moodle_id')->whereNotIn('moodle_id', $moodleCourseIds)->delete();
     }
 
     protected function syncUsers($service)
     {
-        $usersData = $service->getUsers();
-        if (!isset($usersData['users'])) return;
+        $data = $service->getUsers();
+        if (!isset($data['users']) || !is_array($data['users'])) return;
         
-        $users = $usersData['users'];
-        
-        foreach ($users as $data) {
-            // Logique simplifiée pour éviter les doublons email
-            $user = User::where('moodle_id', $data['id'])->first();
-            if (!$user) {
-                $user = User::where('email', $data['email'])->first();
-            }
+        $moodleUsers = $data['users'];
 
-            if ($user) {
-                $user->update([
-                    'moodle_id' => $data['id'],
-                    'name' => $data['fullname'],
-                    'profile_picture' => $data['profileimageurl'] ?? null,
-                ]);
+        foreach ($moodleUsers as $moodleUser) {
+            $userData = [
+                'name' => $moodleUser['fullname'],
+                'email' => $moodleUser['email'],
+                'profile_picture' => $moodleUser['profileimageurl'] ?? null,
+            ];
+
+            $existingUser = User::where('moodle_id', $moodleUser['id'])->first();
+
+            if ($existingUser) {
+                $existingUser->update(array_merge($userData, [
+                    'password' => bcrypt('password'),
+                ]));
             } else {
-                User::create([
-                    'moodle_id' => $data['id'],
-                    'name' => $data['fullname'],
-                    'email' => $data['email'],
-                    'password' => bcrypt('password_par_defaut'), // A changer en prod
-                    'profile_picture' => $data['profileimageurl'] ?? null,
-                ]);
-            }
-        }
-        // On ne supprime pas les users locaux pour éviter de casser l'historique
-    }
+                $existingUserByEmail = User::where('moodle_id', null)
+                    ->where('email', $moodleUser['email'])
+                    ->first();
 
-    protected function syncContent($sectionService, $assignmentService)
-    {
-        // Augmenter le temps d'exécution pour éviter les timeouts sur les gros volumes
-        set_time_limit(300); // 5 minutes
-
-        $localCourses = Course::whereNotNull('moodle_id')->get();
-        $totalCourses = $localCourses->count();
-        $currentCourseIndex = 0;
-
-        foreach ($localCourses as $course) {
-            $currentCourseIndex++;
-            // Calcul de progression entre 70% et 95%
-            $progress = 70 + (int)(($currentCourseIndex / $totalCourses) * 25);
-            $this->updateProgress($progress, "Analyse cours {$currentCourseIndex}/{$totalCourses} : " . substr($course->fullname, 0, 20) . "...");
-            Log::info("Début sync contenu cours: {$course->fullname} (ID: {$course->moodle_id})");
-
-            try {
-                // 1. Récupérer Sections & Modules via core_course_get_contents
-                Log::info("Appel listerSectionsCours pour cours {$course->moodle_id}");
-                $sectionsData = $sectionService->listerSectionsCours($course->moodle_id);
-                
-                // Correction : Vérification stricte du type de retour
-                if (!is_array($sectionsData)) {
-                    Log::warning("Données sections invalides (non-tableau) pour cours {$course->moodle_id}. Type reçu : " . gettype($sectionsData));
-                    $sectionsData = []; // On force un tableau vide pour éviter le crash
+                if ($existingUserByEmail) {
+                    $existingUserByEmail->update(array_merge($userData, [
+                        'moodle_id' => $moodleUser['id'],
+                        'password' => bcrypt('defaultpassword'),
+                    ]));
                 } else {
-                    Log::info("Réponse listerSectionsCours reçue. Nb sections: " . count($sectionsData));
+                    User::create(array_merge($userData, [
+                        'moodle_id' => $moodleUser['id'],
+                        'password' => bcrypt('defaultpassword'),
+                    ]));
                 }
-
-                // Collecter les modules de type 'assign' pour synchronisation
-                $assignModulesData = [];
-
-                if (empty($sectionsData)) {
-                    Log::info("Aucune section trouvée pour le cours {$course->moodle_id}, passage au cours suivant.");
-                } else {
-                    foreach ($sectionsData as $sectionData) {
-                        // Double check si sectionData est bien un tableau
-                        if (!is_array($sectionData) || !isset($sectionData['id'])) {
-                            continue;
-                        }
-
-                        // Sync Section
-                        $section = Section::updateOrCreate(
-                            ['moodle_id' => $sectionData['id']],
-                            [
-                                'name' => $sectionData['name'] ?: 'Section sans nom',
-                                'course_id' => $course->id
-                            ]
-                        );
-                        Log::info("Section créée/mise à jour: {$section->name} (Moodle ID: {$sectionData['id']})");
-
-                        // Sync Modules dans la section
-                        if (isset($sectionData['modules']) && is_array($sectionData['modules'])) {
-                            foreach ($sectionData['modules'] as $modData) {
-                                if (!is_array($modData) || !isset($modData['id'])) continue;
-
-                                $createdModule = Module::updateOrCreate(
-                                    ['moodle_id' => $modData['id']],
-                                    [
-                                        'name' => $modData['name'] ?? 'Module sans nom',
-                                        'modname' => $modData['modname'] ?? 'unknown',
-                                        'modplural' => $modData['modplural'] ?? null,
-                                        'downloadcontent' => $modData['downloadcontent'] ?? true,
-                                        'section_id' => $section->id,
-                                        'file_path' => isset($modData['contents'][0]['fileurl']) 
-                                            ? $modData['contents'][0]['fileurl'] . '&token=' . config('moodle.api_token')
-                                            : null
-                                    ]
-                                );
-                                Log::info("Module créé/mis à jour: {$createdModule->name} (Moodle ID: {$modData['id']}, Local ID: {$createdModule->id}, Type: {$createdModule->modname})");
-
-                                // Collecter les modules de type 'assign' pour synchronisation ultérieure
-                                if (($modData['modname'] ?? '') === 'assign') {
-                                    $assignModulesData[] = [
-                                        'module' => $createdModule,
-                                        'modData' => $modData,
-                                        'course' => $course
-                                    ];
-                                }
-                            }
-                        }
-                    }
-                }
-                Log::info("Fin traitement sections/modules pour cours {$course->moodle_id}");
-
-                // 2. Synchroniser les Assignments
-                // D'abord essayer via l'API mod_assign_get_assignments
-                Log::info("Début syncAssignmentsWithModules pour cours {$course->moodle_id}");
-                $assignmentService->syncAssignmentsWithModules($course->moodle_id);
-                
-                // Puis utiliser les données des modules 'assign' comme fallback
-                if (!empty($assignModulesData)) {
-                    Log::info("Sync fallback: " . count($assignModulesData) . " modules assign trouvés via core_course_get_contents");
-                    $assignmentService->syncAssignmentsFromModuleData($assignModulesData);
-                }
-                
-                Log::info("Fin syncAssignmentsWithModules pour cours {$course->moodle_id}");
-
-            } catch (\Exception $e) {
-                Log::error("Erreur lors de la sync du contenu pour le cours {$course->id}: " . $e->getMessage());
-                // On continue avec le cours suivant même si celui-ci plante
             }
         }
     }

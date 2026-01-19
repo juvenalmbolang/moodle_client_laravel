@@ -36,32 +36,67 @@
                     <div class="space-y-4 mb-8">
                         <div>
                             <label for="timeline-filter" class="text-sm font-medium text-gray-500 dark:text-gray-400">Échéance</label>
-                            <select id="timeline-filter" class="mt-1 block w-full rounded-lg border-gray-300 dark:border-gray-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:bg-gray-700 dark:text-gray-200">
+                            <select id="timeline-filter" onchange="window.location.href='?filter='+this.value+'&sort={{ request('sort', 'dates') }}'" class="mt-1 block w-full rounded-lg border-gray-300 dark:border-gray-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:bg-gray-700 dark:text-gray-200">
                                 <optgroup label="Général">
-                                    <option value="all">Toutes</option>
-                                    <option value="overdue">En retard</option>
+                                    <option value="all" {{ request('filter') == 'all' ? 'selected' : '' }}>Toutes (à venir)</option>
+                                    <option value="overdue" {{ request('filter') == 'overdue' ? 'selected' : '' }}>En retard</option>
                                 </optgroup>
                                 <optgroup label="Prochains jours">
-                                    <option value="7d">7 jours</option>
-                                    <option value="30d">30 jours</option>
+                                    <option value="7d" {{ request('filter') == '7d' ? 'selected' : '' }}>7 jours</option>
+                                    <option value="30d" {{ request('filter') == '30d' ? 'selected' : '' }}>30 jours</option>
                                 </optgroup>
                             </select>
                         </div>
                         <div>
                             <label for="timeline-sort" class="text-sm font-medium text-gray-500 dark:text-gray-400">Trier par</label>
-                            <select id="timeline-sort" class="mt-1 block w-full rounded-lg border-gray-300 dark:border-gray-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:bg-gray-700 dark:text-gray-200">
-                                <option value="dates">Dates</option>
-                                <option value="courses">Cours</option>
+                            <select id="timeline-sort" onchange="window.location.href='?filter={{ request('filter', 'all') }}&sort='+this.value" class="mt-1 block w-full rounded-lg border-gray-300 dark:border-gray-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:bg-gray-700 dark:text-gray-200">
+                                <option value="dates" {{ request('sort') == 'dates' ? 'selected' : '' }}>Dates</option>
+                                <option value="courses" {{ request('sort') == 'courses' ? 'selected' : '' }}>Cours</option>
                             </select>
                         </div>
                     </div>
 
-                    <!-- État vide -->
-                    <div class="flex flex-col gap-4 justify-center items-center border-t border-gray-200 dark:border-gray-700 mt-8 py-12 text-gray-400 dark:text-gray-500 text-center">
-                        <i class="far fa-calendar-check text-6xl text-gray-300 dark:text-gray-600"></i>
-                        <span class="text-lg font-medium">Aucune activité à venir</span>
-                        <p class="text-sm">Les devoirs et dates limites apparaîtront ici.</p>
-                    </div>
+                    <!-- Liste des activités -->
+                    @if(isset($assignments) && $assignments->count() > 0)
+                        <div class="space-y-4 mt-6">
+                            @foreach($assignments as $assignment)
+                                @php
+                                    $isOverdue = $assignment->duedate < now();
+                                    $statusColor = $isOverdue ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300' : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300';
+                                    $icon = $isOverdue ? 'fa-exclamation-triangle' : 'fa-clock';
+                                    $statusText = $isOverdue ? 'En retard' : 'À venir';
+                                @endphp
+                                <div class="flex items-start p-4 rounded-xl border border-gray-100 dark:border-gray-700 hover:shadow-md transition-shadow duration-200 {{ $isOverdue ? 'bg-red-50 dark:bg-red-900/10' : 'bg-white dark:bg-gray-800' }}">
+                                    <div class="flex-shrink-0">
+                                        <div class="w-10 h-10 rounded-lg flex items-center justify-center {{ $statusColor }}">
+                                            <i class="fas {{ $icon }}"></i>
+                                        </div>
+                                    </div>
+                                    <div class="ml-4 flex-1 min-w-0">
+                                        <h4 class="text-sm font-bold text-gray-900 dark:text-gray-100 truncate" title="{{ $assignment->name }}">
+                                            {{ $assignment->name }}
+                                        </h4>
+                                        <div class="flex items-center mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                            <i class="far fa-calendar-alt mr-1.5"></i>
+                                            <span>Le {{ $assignment->duedate->format('d/m/Y à H:i') }}</span>
+                                        </div>
+                                    </div>
+                                    <div class="ml-2 flex-shrink-0">
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $statusColor }}">
+                                            {{ $statusText }}
+                                        </span>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @else
+                        <!-- État vide -->
+                        <div class="flex flex-col gap-4 justify-center items-center border-t border-gray-200 dark:border-gray-700 mt-8 py-12 text-gray-400 dark:text-gray-500 text-center">
+                            <i class="far fa-calendar-check text-6xl text-gray-300 dark:text-gray-600"></i>
+                            <span class="text-lg font-medium">Aucune activité à venir</span>
+                            <p class="text-sm">Les devoirs et dates limites apparaîtront ici.</p>
+                        </div>
+                    @endif
                 </div>
             </div>
 
@@ -150,9 +185,11 @@
 </div>
 @endsection
 
-@section('script')
+@push('scripts')
 <script>
+console.log('Dashboard script loaded'); // Test initial
 document.addEventListener('DOMContentLoaded', function () {
+    console.log('DOM loaded'); // Vérifier que le DOM est chargé
     // ===================================
     // == Éléments du DOM et État Initial ==
     // ===================================
@@ -166,10 +203,13 @@ document.addEventListener('DOMContentLoaded', function () {
     const modalContent = document.getElementById('modalContent');
     const eventForm = document.getElementById('eventForm');
     const typeSelect = document.getElementById('type');
+    const courseCategorySelect = document.getElementById('course-category');
 
     let state = {
         date: new Date(),
-        events: []
+        events: [],
+        allEvents: [], // Garder tous les événements
+        selectedCourse: 'all' // Filtre de cours actif
     };
 
     // ===================================
@@ -208,14 +248,42 @@ document.addEventListener('DOMContentLoaded', function () {
      */
     async function fetchEvents() {
         try {
-            const response = await fetch('/events');
-            if (!response.ok) throw new Error('Network response was not ok');
-            state.events = await response.json();
-            renderCalendar();
+            const response = await fetch('/events', {
+                method: 'GET',
+                credentials: 'same-origin',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+            console.log('Response status:', response.status);
+            if (!response.ok) {
+                const errorText = await response.text();
+                console.error('Error response:', errorText);
+                throw new Error('Network response was not ok: ' + response.status);
+            }
+            state.allEvents = await response.json();
+            console.log('Events reçus:', state.allEvents);
+            filterEvents();
         } catch (error) {
             console.error('Failed to fetch events:', error);
             showNotification("Erreur lors du chargement des événements.", 'error');
         }
+    }
+
+    /**
+     * Filtre les événements selon le cours sélectionné
+     */
+    function filterEvents() {
+        if (state.selectedCourse === 'all') {
+            state.events = state.allEvents;
+        } else {
+            state.events = state.allEvents.filter(e => 
+                e.course_id == state.selectedCourse || e.type === 'event'
+            );
+        }
+        console.log('Events filtrés:', state.events);
+        renderCalendar();
     }
 
     /**
@@ -297,10 +365,20 @@ document.addEventListener('DOMContentLoaded', function () {
         renderCalendar();
     });
 
-    openModalBtn.addEventListener('click', () => toggleModal(true));
+    openModalBtn.addEventListener('click', () => {
+        console.log('Modal button clicked');
+        toggleModal(true);
+    });
     closeModalBtn.addEventListener('click', () => toggleModal(false));
     eventModal.addEventListener('click', e => e.target === eventModal && toggleModal(false));
     typeSelect.addEventListener('change', toggleEventTypeFields);
+
+    // Écouteur pour le filtre de cours
+    courseCategorySelect.addEventListener('change', function() {
+        state.selectedCourse = this.value;
+        console.log('Filtre cours changé:', state.selectedCourse);
+        filterEvents();
+    });
 
     eventForm.addEventListener('submit', async function(e) {
         e.preventDefault();
@@ -309,10 +387,21 @@ document.addEventListener('DOMContentLoaded', function () {
             const response = await fetch('/events', {
                 method: 'POST',
                 body: formData,
-                headers: { 'X-CSRF-TOKEN': formData.get('_token') }
+                credentials: 'same-origin', // Inclure les cookies de session
+                headers: { 
+                    'X-CSRF-TOKEN': formData.get('_token'),
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
             });
-            if (!response.ok) throw new Error('Server responded with an error');
-            await response.json();
+            console.log('Create response status:', response.status); // Debug
+            if (!response.ok) {
+                 const errorText = await response.text();
+                 console.error('Server error response:', errorText); // Debug détaillé
+                 throw new Error('Server responded with ' + response.status + ': ' + errorText);
+            }
+            const result = await response.json();
+            console.log('Event created:', result); // Debug log
             showNotification('Événement créé avec succès !');
             toggleModal(false);
             fetchEvents(); // Recharger les événements
@@ -331,4 +420,4 @@ document.addEventListener('DOMContentLoaded', function () {
     @endif
 });
 </script>
-@endsection
+@endpush

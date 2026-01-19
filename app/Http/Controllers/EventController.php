@@ -17,17 +17,45 @@ class EventController extends Controller
 
     public function index()
     {
-        $localEvents = Event::all();
-        $moodleEvents = $this->moodleEventService->getAllEvents()['events'];
+        try {
+            $localEvents = Event::all()->map(function ($event) {
+                return [
+                    'id' => $event->id,
+                    'title' => $event->title,
+                    'date' => $event->date ? $event->date->toIso8601String() : null, // Uniformisation ISO 8601
+                    'type' => 'event'
+                ];
+            });
 
-        $joinedEvents = array_merge($localEvents->toArray(), $moodleEvents);
+            // Récupérer les assignments qui ont une date d'échéance
+            // On vérifie les assignments avec duedate non null
+            $assignments = \App\Models\Assignment::whereNotNull('duedate')
+                ->get()
+                ->map(function ($assignment) {
+                    return [
+                        'id' => $assignment->id,
+                        'title' => $assignment->name,
+                        'date' => $assignment->duedate->toIso8601String(), // Uniformisation ISO 8601
+                        'course_id' => $assignment->course_id, // Ajout du course_id pour le filtrage
+                        'type' => 'assignment'
+                    ];
+                });
 
-        return response()->json($joinedEvents);
+            // Fusionner les événements locaux et les assignments
+            $allEvents = $localEvents->concat($assignments)->values();
+
+            \Illuminate\Support\Facades\Log::info('EventController index: Sent ' . $allEvents->count() . ' events.');
+
+            return response()->json($allEvents);
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('EventController index error: ' . $e->getMessage());
+            return response()->json([], 500);
+        }
     }
 
     public function store(Request $request)
     {
-        $request->validate([
+        $validatedData = $request->validate([
             'title' => 'required|string|max:255',
             'date' => 'required|date',
             'type' => 'required|in:utilisateur,cours,categorie,site',
@@ -36,19 +64,14 @@ class EventController extends Controller
         ]);
 
         $event = Event::create([
-            'title' => $request->title,
-            'date' => $request->date,
-            'type' => $request->type,
-            'course_id' => $request->type === 'cours' ? $request->course_id : null,
-            'category_id' => $request->type === 'categorie' ? $request->category_id : null,
+            'title' => $validatedData['title'],
+            'date' => $validatedData['date'],
+            'type' => $validatedData['type'],
+            'course_id' => $validatedData['type'] === 'cours' ? $request->course_id : null,
+            'category_id' => $validatedData['type'] === 'categorie' ? $request->category_id : null,
         ]);
 
-        if ($this->moodleEventService->isServerAvailable()) {
-            $this->moodleEventService->createEvent($event);
-            $event->delete();
-        }
-
-        return response()->json(['message' => 'Event created successfully and synced with Moodle!', 'event' => $event]);
+        return response()->json($event, 201);
     }
 
     public function destroy($id)

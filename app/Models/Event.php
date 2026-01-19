@@ -10,4 +10,8 @@ class Event extends Model
     use HasFactory;
 
     protected $fillable = ['title', 'date', 'type', 'course_id', 'category_id'];
+
+    protected $casts = [
+        'date' => 'datetime',
+    ];
 }

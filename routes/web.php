@@ -22,6 +22,7 @@ use App\Http\Controllers\SubmissionQuestionController;
 use App\Http\Controllers\SynchronisationController;
 use App\Models\Category;
 use App\Models\Course;
+use App\Models\Assignment;
 
 use App\Http\Controllers\WelcomeController;
 
@@ -33,11 +34,59 @@ Route::get('/', [WelcomeController::class, 'index'])->name('home');
 // Group of routes requiring authentication
 Route::middleware('auth')->group(function () {
     // Dashboard
-    Route::get('/dashboard', function () {
+    Route::get('/dashboard', function (\Illuminate\Http\Request $request) {
         $courses = Course::all();
         $categories = Category::all();
 
-        return view('dashboard', compact('courses', 'categories'));
+        // Initialiser la requête pour les assignments
+        $query = Assignment::query();
+
+        // 1. Filtrer par échéance (timeline-filter)
+        $filter = $request->input('filter', 'all'); // 'all' par défaut
+        switch ($filter) {
+            case 'overdue':
+                $query->where('duedate', '<', now());
+                break;
+            case '7d':
+                $query->where('duedate', '>=', now())
+                      ->where('duedate', '<=', now()->addDays(7));
+                break;
+            case '30d':
+                $query->where('duedate', '>=', now())
+                      ->where('duedate', '<=', now()->addDays(30));
+                break;
+            case 'all':
+            default:
+                // Par défaut: à venir (ou tous ? le user demandait "5 prochaines" avant)
+                // Si 'all', on prend tout ce qui vient ? ou tout court ?
+                // "Toutes" dans le select -> suggère tout.
+                // Modifions pour afficher tout ce qui arrive, ou historique récent ?
+                // Gardons la logique "À venir" par défaut si 'all', mais incluons le passé si on veut.
+                // Pour "Toutes", affichons les 10 prochaines + les retards non soumis si possible.
+                // Simplifions: >= now() pour le défaut 5 next. Mais si filtre=all, on peut vouloir voir plus.
+                // On va dire: >= now() sauf si spécifié autrement.
+                $query->where('duedate', '>=', now());
+                break;
+        }
+
+        // 2. Trier (timeline-sort)
+        $sort = $request->input('sort', 'dates'); // 'dates' par défaut
+        switch ($sort) {
+            case 'courses':
+                // Idéalement faire un join, mais on va faire simple :
+                $query->orderBy('course_id'); 
+                break;
+            case 'dates':
+            default:
+                $query->orderBy('duedate', 'asc');
+                break;
+        }
+
+        // Limit to 5 results for the timeline view as requested initially, unless filtered specifically?
+        // Le user a dit "Récupérer les 5 prochaines".
+        $assignments = $query->take(5)->get();
+
+        return view('dashboard', compact('courses', 'categories', 'assignments'));
     })->middleware(['verified'])->name('dashboard');
 
     // Profile management
