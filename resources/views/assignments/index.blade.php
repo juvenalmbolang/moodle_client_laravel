@@ -50,8 +50,12 @@
                                 @foreach ($submissions as $submission)
                                     <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
                                         <td class="px-6 py-4 text-sm text-gray-800 dark:text-gray-200">{{ $submission->id }}</td>
-                                        <td class="px-6 py-4 text-sm text-gray-800 dark:text-gray-200">{{ $submission->student->name }}</td>
-                                        <td class="px-6 py-4 text-sm text-gray-800 dark:text-gray-200">{{ $submission->assignment->name }}</td>
+                                        <td class="px-6 py-4 text-sm text-gray-800 dark:text-gray-200">
+                                            {{ $submission->user->name ?? ($submission->student->name ?? 'Étudiant inconnu') }}
+                                        </td>
+                                        <td class="px-6 py-4 text-sm text-gray-800 dark:text-gray-200">
+                                            {{ $submission->assignment->name ?? 'Devoir supprimé' }}
+                                        </td>
                                         <td class="px-6 py-4 text-sm">
                                             <span class="px-2 py-1 text-xs font-medium rounded-lg
                                                 {{ $submission->status === 'submitted'|| $submission->status === 'corrected' ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400' : 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400' }}">
@@ -115,7 +119,11 @@
                                             @endif
                                         </td>
                                         <td class="px-6 py-4 text-sm text-gray-800 dark:text-gray-200">
-                                            <a href="{{ route('assignments.show', $assignment->id) }}" 
+                                            @php
+                                                // Determine the ID to pass to show (needs Module ID)
+                                                $linkId = $assignment->module_id ?? $assignment->id;
+                                            @endphp
+                                            <a href="{{ route('assignments.show', $linkId) }}" 
                                                class="text-blue-500 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium">
                                                 <i class="fas fa-eye mr-1"></i> Voir
                                             </a>

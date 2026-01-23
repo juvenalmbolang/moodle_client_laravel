@@ -19,14 +19,39 @@ class AssignmentController extends Controller
         // Récupérer les vrais assignments avec leurs relations
         $assignments = Assignment::with(['module', 'course'])->get();
         
-        $submissions = \App\Models\Submission::all();
+        // Charger les relations student et assignment pour éviter le 'Attempt to read property name on null'
+        $submissions = \App\Models\Submission::with(['assignment', 'user', 'grade'])->get();
         
         return view('assignments.index', compact('modules', 'assignments', 'submissions'));
     }
 
     public function show(Module $module)
     {
-        return view('assignments.show', compact('module'));
+        // Fix: Load 'section.course' because Module belongs to Section, which belongs to Course.
+        // Also load 'assignments' to find the related assignment content.
+        $module->load(['section.course', 'assignments']);
+
+        // Retrieve the assignment related to this module.
+        // Since Module has 'assignments' (hasMany), we take the first one.
+        // If strict specific logic determines which one, we'd apply it here.
+        $assignment = $module->assignments->first();
+
+        // Fallback: If no assignment relation, use module data itself (legacy/migration support)
+        if (!$assignment) {
+             $assignment = $module;
+        }
+
+        // Récupérer la soumission de l'utilisateur connecté
+        $submission = null;
+        // Check if we have a valid Assignment model instance (it has an ID)
+        if (Auth::check() && $assignment instanceof \App\Models\Assignment) {
+             $submission = \App\Models\Submission::where('assignment_id', $assignment->id)
+                 ->where('user_id', Auth::id())
+                 ->with('grade')
+                 ->first();
+        }
+
+        return view('assignments.show', compact('module', 'assignment', 'submission'));
     }
 
     public function createGrade(Request $request, Module $module)

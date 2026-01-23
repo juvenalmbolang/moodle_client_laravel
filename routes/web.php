@@ -103,7 +103,8 @@ Route::middleware('auth')->group(function () {
     });
 
     // Assignments
-    Route::resource('assignments', AssignmentController::class);
+    Route::get('assignments', [AssignmentController::class, 'index'])->name('assignments.index');
+    //Route::resource('assignments', AssignmentController::class);
     Route::post('/assignments/{assignment}/toggle-publish', [AssignmentController::class, 'togglePublish'])
     ->name('assignments.togglePublish');
     // Routes pour les questions d'un assignment
@@ -180,23 +181,30 @@ Route::middleware('auth')->group(function () {
 // About
 Route::view('/about', 'about')->name('about');
 
-Route::middleware(['auth', 'role:ROLE_STUDENT'])->group(function () {
-    Route::get('assignments/{assignment}/compose', [AssignmentController::class, 'compose'])
-        ->name('assignments.compose');
-    Route::post('assignments/{assignment}/submit', [AssignmentController::class, 'submit'])
-        ->name('assignments.submit');
-});
+// Route::middleware(['auth', 'role:ROLE_STUDENT'])->group(function () {
+//     Route::get('assignments/{assignment}/compose', [AssignmentController::class, 'compose'])
+//         ->name('assignments.compose');
+//     Route::post('assignments/{assignment}/submit', [AssignmentController::class, 'submit'])
+//         ->name('assignments.submit');
+// });
 
 Route::get('/download/module/{module}', [ModuleController::class, 'download'])
      ->name('module.download');
 
 
      /// ////////////// Assignments Routes for Students
-Route::resource('assignments', AssignmentController::class)->only(['show']);
+// Remplacement de la resource par une route explicite pour matcher le paramètre {module} du contrôleur
+Route::get('assignments/{module}', [AssignmentController::class, 'show'])->name('assignments.show');
+
 Route::post('assignments/{module}/compose', [AssignmentController::class, 'composeTest'])
     ->name('assignments.compose');
 Route::post('assignments/{module}/grades', [AssignmentController::class, 'createGrade'])
     ->name('grades.create');
+
+// Fix: Ajout de la route de soumission pour les élèves
+// Utilisation de {moduleId} pour correspondre à la signature de SubmissionController::store($request, $moduleId)
+Route::post('assignments/{moduleId}/submit', [SubmissionController::class, 'store'])
+    ->name('assignments.submit_work');
 
 Route::get('/assignments/{module}/submissions', [AssignmentController::class, 'submissions'])
     ->name('assignments.submissions');
