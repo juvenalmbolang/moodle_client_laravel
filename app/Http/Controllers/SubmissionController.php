@@ -9,6 +9,7 @@ use App\Models\Module;
 use App\Services\MoodleSubmissionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 
 class SubmissionController extends Controller
 {
@@ -95,19 +96,14 @@ class SubmissionController extends Controller
             'submitted_at' => now()
         ]);
 
-        // Synchroniser avec Moodle
-        $success = $this->submissionService->submitAssignment(
-            $assignment->moodle_id,
-            Auth::user()->moodle_id,
-            $request->content,
-            $request->file('file')
-        );
+        // NOTE: La synchronisation vers Moodle est désactivée car l'API Moodle 
+        // soumet toujours au nom de l'utilisateur du token API, pas de l'utilisateur connecté.
+        // Les soumissions faites dans Laravel restent locales.
+        // Les enseignants peuvent noter directement dans Laravel.
+        
+        Log::info("Soumission créée localement: ID={$submission->id}, User={$submission->user_id}, Assignment={$assignment->id}");
 
-        if ($success) {
-            return redirect()->back()->with('success', 'Submission successful!');
-        }
-
-        return redirect()->back()->with('error', 'Failed to submit to Moodle');
+        return redirect()->back()->with('success', 'Devoir soumis avec succès ! Un enseignant pourra bientôt évaluer votre travail.');
     }
 
     public function grade(Request $request, Submission $submission)

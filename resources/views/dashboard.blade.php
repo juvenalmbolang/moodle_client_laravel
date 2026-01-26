@@ -226,7 +226,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const icon = type === 'success' ? 'fa-check-circle' : 'fa-times-circle';
 
         const notification = document.createElement('div');
-        notification.className = `fixed top-5 right-5 ${bgColor} text-white px-5 py-3 rounded-lg shadow-xl transform transition-all duration-300 translate-x-full`;
+        notification.className = `fixed bottom-5 right-5 ${bgColor} text-white px-5 py-3 rounded-lg shadow-xl transform transition-all duration-300 translate-x-full z-50`;
         notification.innerHTML = `<i class="fas ${icon} mr-2"></i> ${message}`;
 
         document.body.appendChild(notification);

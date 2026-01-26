@@ -97,47 +97,135 @@ class MoodleSubmissionService
         }
     }
 
-    public function submitAssignment($assignmentId, $userId, $textContent = null, $fileContent = null)
+    public function submitAssignment($assignmentId, $userId, $textContent = null, $filePath = null)
     {
         try {
+            Log::info("submitAssignment called: assignmentId={$assignmentId}, userId={$userId}, hasText=" . (!empty($textContent)) . ", hasFile=" . ($filePath ? 'yes' : 'no'));
+
+            // Build params with flat array format for Moodle API compatibility
             $params = [
                 'wstoken' => $this->token,
                 'wsfunction' => 'mod_assign_save_submission',
+                'moodlewsrestformat' => 'json',
                 'assignmentid' => $assignmentId,
-                'moodlewsrestformat' => 'json'
             ];
 
-            if ($textContent) {
+            // 1. Gestion du texte en ligne
+            if (!empty($textContent)) {
                 $params['plugindata[onlinetext_editor][text]'] = $textContent;
-                $params['plugindata[onlinetext_editor][format]'] = 1; // HTML format
+                $params['plugindata[onlinetext_editor][format]'] = 1; // HTML
+                $params['plugindata[onlinetext_editor][itemid]'] = 0;
             }
 
-            // TODO: Gestion des fichiers (nécessite upload séparé)
-            // if ($fileContent) {
-            //     $draftId = $this->getDraftFileArea();
-            //     $this->uploadFile($draftId, $fileContent);
-            //     $params['plugindata[file][draftid]'] = $draftId;
-            // }
-
-            $response = Http::post($this->apiUrl, $params);
-
-            // Soumettre pour notation
-            if ($response->successful()) {
-                $submitResponse = Http::post($this->apiUrl, [
-                    'wstoken' => $this->token,
-                    'wsfunction' => 'mod_assign_submit_for_grading',
-                    'assignmentid' => $assignmentId,
-                    'acceptsubmissionstatement' => 1,
-                    'moodlewsrestformat' => 'json'
-                ]);
-
-                return $submitResponse->successful();
+            // 2. Gestion du fichier (File Submission)
+            if ($filePath && file_exists($filePath)) {
+                $draftItemId = $this->uploadFileToDraft($filePath);
+                if ($draftItemId) {
+                    $params['plugindata[files_filemanager]'] = $draftItemId;
+                    Log::info("Fichier uploadé, draftItemId: {$draftItemId}");
+                } else {
+                    Log::error("Échec de l'upload du fichier vers le brouillon Moodle.");
+                    // Continue without file if text exists
+                    if (empty($textContent)) {
+                        return false;
+                    }
+                }
             }
 
-            return false;
+            // Vérifier qu'on a quelque chose à soumettre
+            if (!isset($params['plugindata[onlinetext_editor][text]']) && !isset($params['plugindata[files_filemanager]'])) {
+                Log::warning("Rien à soumettre pour l'assignment {$assignmentId}");
+                return false;
+            }
+
+            Log::info("mod_assign_save_submission params: " . json_encode($params));
+            
+            $response = Http::asForm()->post($this->apiUrl, $params);
+            $data = $response->json();
+            
+            Log::info("mod_assign_save_submission response: " . json_encode($data));
+            
+            if (isset($data['errorcode']) || isset($data['exception'])) {
+                Log::error("Erreur mod_assign_save_submission: " . json_encode($data));
+                return false;
+            }
+            
+            // Vérifier les warnings retournés par Moodle (format tableau avec warningcode)
+            if (is_array($data) && isset($data[0]['warningcode'])) {
+                Log::error("Warning mod_assign_save_submission: " . json_encode($data));
+                return false;
+            }
+
+            // 3. Submit for grading (Optionnel, selon config du devoir)
+            // Si le devoir requiert un bouton "Envoyer", il faut appeler ceci.
+            
+            $submitParams = [
+                'wstoken' => $this->token,
+                'wsfunction' => 'mod_assign_submit_for_grading',
+                'moodlewsrestformat' => 'json',
+                'assignmentid' => $assignmentId,
+                'acceptsubmissionstatement' => 1,
+            ];
+            
+            $submitResponse = Http::asForm()->post($this->apiUrl, $submitParams);
+            $submitData = $submitResponse->json();
+            
+            // Log but don't fail if submit_for_grading fails (some assignments don't require it)
+            if (isset($submitData['errorcode'])) {
+                Log::warning("mod_assign_submit_for_grading warning: " . json_encode($submitData));
+            } else {
+                Log::info("Soumission confirmée pour notation.");
+            }
+
+            return true;
+
         } catch (\Exception $e) {
-            Log::error("Error submitting assignment: " . $e->getMessage());
+            Log::error("Exception in submitAssignment: " . $e->getMessage());
             return false;
+        }
+    }
+
+    /**
+     * Upload a file to Moodle Draft Area using webservice/upload.php
+     * Returns the itemid (draft ID) or null
+     */
+    protected function uploadFileToDraft($filePath)
+    {
+        try {
+            $fileName = basename($filePath);
+            $uploadUrl = str_replace('/webservice/rest/server.php', '/webservice/upload.php', $this->apiUrl);
+            
+            // Fallback si apiUrl n'est pas standard
+            if (!str_contains($uploadUrl, 'upload.php')) {
+                // Essayer de deviner la racine
+                $baseUrl = parse_url($this->apiUrl, PHP_URL_SCHEME) . '://' . parse_url($this->apiUrl, PHP_URL_HOST);
+                if (parse_url($this->apiUrl, PHP_URL_PORT)) {
+                    $baseUrl .= ':' . parse_url($this->apiUrl, PHP_URL_PORT);
+                }
+                $uploadUrl = $baseUrl . '/webservice/upload.php';
+            }
+
+            $response = Http::attach(
+                'file_1', file_get_contents($filePath), $fileName
+            )->post($uploadUrl, [
+                'token' => $this->token,
+                'filearea' => 'draft',
+                'itemid' => 0
+            ]);
+
+            $data = $response->json();
+
+            // La réponse est une liste de fichiers uploadés
+            if (is_array($data) && isset($data[0]['itemid'])) {
+                return $data[0]['itemid'];
+            }
+            
+            Log::error("Erreur réponse upload Moodle: " . $response->body());
+            return null;
+
+        } catch (\Exception $e) {
+            Log::error("Exception uploadFileToDraft: " . $e->getMessage());
+            return null;
         }
     }
 }

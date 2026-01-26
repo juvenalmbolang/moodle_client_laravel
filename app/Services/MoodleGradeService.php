@@ -150,4 +150,75 @@ class MoodleGradeService
             throw $e;
         }
     }
+
+    /**
+     * Récupérer les notes des devoirs pour un ou plusieurs devoirs
+     * API: mod_assign_get_grades
+     * 
+     * @param array $assignmentIds Liste des IDs Moodle des devoirs
+     * @return array
+     */
+    public function getAssignmentGrades(array $assignmentIds): array
+    {
+        try {
+            $params = array_merge($this->defaultParams, [
+                'wsfunction' => 'mod_assign_get_grades',
+            ]);
+            
+            // Format plat requis par Moodle
+            foreach ($assignmentIds as $index => $assignId) {
+                $params["assignmentids[$index]"] = $assignId;
+            }
+
+            Log::info("MoodleGradeService::getAssignmentGrades - Récupération des notes", [
+                'assignmentIds' => $assignmentIds
+            ]);
+
+            $response = Http::get($this->apiUrl, $params);
+            $result = $response->json();
+            
+            if (isset($result['exception'])) {
+                Log::error('Erreur API Moodle (getAssignmentGrades): ' . ($result['message'] ?? 'Unknown error'), $result);
+                return [];
+            }
+            
+            return $result['assignments'] ?? [];
+        } catch (\Exception $e) {
+            Log::error('Erreur API Moodle (getAssignmentGrades): ' . $e->getMessage());
+            throw $e;
+        }
+    }
+
+    /**
+     * Récupérer les soumissions et notes pour un devoir
+     * API: mod_assign_get_submissions
+     * 
+     * @param array $assignmentIds Liste des IDs Moodle des devoirs
+     * @return array
+     */
+    public function getAssignmentSubmissions(array $assignmentIds): array
+    {
+        try {
+            $params = array_merge($this->defaultParams, [
+                'wsfunction' => 'mod_assign_get_submissions',
+            ]);
+            
+            foreach ($assignmentIds as $index => $assignId) {
+                $params["assignmentids[$index]"] = $assignId;
+            }
+
+            $response = Http::get($this->apiUrl, $params);
+            $result = $response->json();
+            
+            if (isset($result['exception'])) {
+                Log::error('Erreur API Moodle (getAssignmentSubmissions): ' . ($result['message'] ?? 'Unknown error'), $result);
+                return [];
+            }
+            
+            return $result['assignments'] ?? [];
+        } catch (\Exception $e) {
+            Log::error('Erreur API Moodle (getAssignmentSubmissions): ' . $e->getMessage());
+            throw $e;
+        }
+    }
 }

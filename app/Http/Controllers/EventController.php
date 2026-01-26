@@ -71,6 +71,18 @@ class EventController extends Controller
             'category_id' => $validatedData['type'] === 'categorie' ? $request->category_id : null,
         ]);
 
+        // Synchroniser avec Moodle
+        try {
+            $moodleResult = $this->moodleEventService->createEventInMoodle($event);
+            if ($moodleResult) {
+                \Illuminate\Support\Facades\Log::info("Événement créé dans Moodle avec succès : {$event->id}");
+            } else {
+                \Illuminate\Support\Facades\Log::error("Échec de la création de l'événement dans Moodle : {$event->id}");
+            }
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error("Erreur lors de l'envoi de l'événement vers Moodle : " . $e->getMessage());
+        }
+
         return response()->json($event, 201);
     }
 

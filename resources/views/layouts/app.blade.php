@@ -66,8 +66,8 @@
     {{-- =================================================== --}}
     {{-- == SYSTÈME DE NOTIFICATION MODERNE AVEC ALPINE.JS == --}}
     {{-- =================================================== --}}
-    <div x-data="notifications()" class="fixed top-5 right-5 z-50 w-full max-w-sm space-y-3">
-        <template x-for="notification in notifications" :key="notification.id">
+    <div x-data class="fixed bottom-5 right-5 z-50 w-full max-w-sm space-y-3">
+        <template x-for="notification in $store.notifications.items" :key="notification.id">
             <div
                 x-show="notification.show"
                 x-transition:enter="transition ease-out duration-300"
@@ -76,7 +76,7 @@
                 x-transition:leave="transition ease-in duration-300"
                 x-transition:leave-start="transform opacity-100 translate-x-0"
                 x-transition:leave-end="transform opacity-0 translate-x-full"
-                @click="remove(notification.id)"
+                @click="$store.notifications.remove(notification.id)"
                 class="relative bg-white rounded-xl shadow-2xl p-4 border-l-4 cursor-pointer"
                 :class="{
                     'border-green-500': notification.type === 'success',
@@ -158,29 +158,32 @@
     // ===============================================
     // == LOGIQUE ALPINE.JS POUR LES NOTIFICATIONS  ==
     // ===============================================
-    function notifications() {
-        return {
-            notifications: [],
+    document.addEventListener('alpine:init', () => {
+        Alpine.store('notifications', {
+            items: [],
             id: 0,
             add(notification) {
-                this.notifications.push({
+                this.items.push({
                     id: this.id++,
                     message: notification.message,
                     type: notification.type,
                     show: true
                 });
+                // Pour accéder à l'élément récemment ajouté, on utilise une closure ou on stocke l'id
+                const itemId = this.id - 1;
                 setTimeout(() => {
-                    this.notifications[this.notifications.length - 1].show = false;
+                    const item = this.items.find(i => i.id === itemId);
+                    if (item) item.show = false;
                 }, 4000);
             },
             remove(id) {
-                const index = this.notifications.findIndex(n => n.id === id);
-                if (index > -1) {
-                    this.notifications[index].show = false;
+                const item = this.items.find(n => n.id === id);
+                if (item) {
+                    item.show = false;
                 }
             }
-        }
-    }
+        });
+    });
     </script>
 
     {{-- Afficher les notifications de session Laravel au chargement de la page --}}

@@ -19,8 +19,29 @@ class AssignmentController extends Controller
         // Récupérer les vrais assignments avec leurs relations
         $assignments = Assignment::with(['module', 'course'])->get();
         
-        // Charger les relations student et assignment pour éviter le 'Attempt to read property name on null'
-        $submissions = \App\Models\Submission::with(['assignment', 'user', 'grade'])->get();
+        // Charger les soumissions avec leurs relations
+        $query = \App\Models\Submission::with(['assignment', 'user', 'grade'])
+            ->orderBy('submitted_at', 'desc');
+        
+        // Si l'utilisateur n'est pas enseignant, ne montrer que ses propres soumissions
+        if (!Auth::user()->hasRole('ROLE_TEACHER')) {
+            $query->where('user_id', Auth::id());
+        }
+        
+        $allSubmissions = $query->get();
+        
+        // Filtrer pour ne garder qu'une seule soumission par utilisateur/devoir
+        // Priorité : soumission notée > soumission la plus récente
+        $submissions = $allSubmissions->groupBy(function ($submission) {
+            return $submission->user_id . '-' . $submission->assignment_id;
+        })->map(function ($group) {
+            // Chercher d'abord une soumission notée
+            $graded = $group->first(function ($sub) {
+                return $sub->grade !== null;
+            });
+            // Si une soumission notée existe, la retourner, sinon retourner la plus récente
+            return $graded ?? $group->first();
+        })->values();
         
         return view('assignments.index', compact('modules', 'assignments', 'submissions'));
     }
@@ -45,10 +66,17 @@ class AssignmentController extends Controller
         $submission = null;
         // Check if we have a valid Assignment model instance (it has an ID)
         if (Auth::check() && $assignment instanceof \App\Models\Assignment) {
-             $submission = \App\Models\Submission::where('assignment_id', $assignment->id)
+             // Récupérer toutes les soumissions de l'utilisateur pour ce devoir
+             $submissions = \App\Models\Submission::where('assignment_id', $assignment->id)
                  ->where('user_id', Auth::id())
                  ->with('grade')
-                 ->first();
+                 ->orderBy('submitted_at', 'desc')
+                 ->get();
+             
+             // Prendre la soumission notée si elle existe, sinon la plus récente
+             $submission = $submissions->first(function ($sub) {
+                 return $sub->grade !== null;
+             }) ?? $submissions->first();
         }
 
         return view('assignments.show', compact('module', 'assignment', 'submission'));
